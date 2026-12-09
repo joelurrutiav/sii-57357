@@ -4,6 +4,7 @@
 #include "Esfera.h"
 #include "Raqueta.h"
 #include "DatosMemCompartida.h"
+#include "Socket.h"
 
 class CMundo  
 {
@@ -11,7 +12,7 @@ public:
 	void Init();
 	CMundo();
 	virtual ~CMundo();	
-
+	
 	void InitGL();	
 	void OnKeyboardDown(unsigned char key, int x, int y);
 	void OnTimer(int value);
@@ -27,6 +28,5 @@ public:
 	int puntos1;
 	int puntos2;
 	DatosMemCompartida* dat_mem;
-	int fd_estado;
-	int fd_teclas;
+	Socket cliente;
 };

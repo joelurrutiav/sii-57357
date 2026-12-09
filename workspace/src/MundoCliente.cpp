@@ -26,11 +26,7 @@ CMundo::CMundo()
 
 CMundo::~CMundo()
 {
-    if (fd_estado != -1) close(fd_estado);
-    if (fd_teclas != -1) {
-        close(fd_teclas);
-        unlink("/tmp/fifo_teclas");
-    }
+    cliente.Close();
     if (dat_mem != nullptr && dat_mem != MAP_FAILED) {
         munmap(dat_mem, sizeof(DatosMemCompartida));
     }
@@ -86,6 +82,7 @@ void print(char *mensaje, int x, int y, float r, float g, float b)
 
 	glEnable( GL_DEPTH_TEST );
 }
+
 void CMundo::OnDraw()
 {
 	//Borrado de la pantalla	
@@ -128,42 +125,42 @@ void CMundo::OnDraw()
 
 void CMundo::OnTimer(int value)
 {
-    if (fd_estado != -1)
-    {
-        char cad[200] = {0};
-        int bytes = read(fd_estado, cad, sizeof(cad));
-        if (bytes <= 0) {
-            exit(0); // El servidor ha cerrado la partida
-        }
-        sscanf(cad, "%f %f %f %f %f %f %f %f %f %f %d %d",
-               &esfera.centro.x, &esfera.centro.y,
-               &jugador1.x1, &jugador1.y1, &jugador1.x2, &jugador1.y2,
-               &jugador2.x1, &jugador2.y1, &jugador2.x2, &jugador2.y2,
-               &puntos1, &puntos2);
+    char cad[200] = {0};
+    int bytes = cliente.Receive(cad, sizeof(cad));
+    if (bytes <= 0) {
+        exit(0); // El servidor ha cerrado la partida
     }
+    sscanf(cad, "%f %f %f %f %f %f %f %f %f %f %d %d",
+           &esfera.centro.x, &esfera.centro.y,
+           &jugador1.x1, &jugador1.y1, &jugador1.x2, &jugador1.y2,
+           &jugador2.x1, &jugador2.y1, &jugador2.x2, &jugador2.y2,
+           &puntos1, &puntos2);
 
     if (dat_mem != nullptr && dat_mem != MAP_FAILED)
     {
         dat_mem->esfera = esfera;
         dat_mem->raqueta1 = jugador1;
 
-        if (dat_mem->accion == 1) {
-            OnKeyboardDown('w', 0, 0);
-        } else if (dat_mem->accion == -1) {
-            OnKeyboardDown('s', 0, 0);
-        } else {
-            OnKeyboardDown('x', 0, 0);
+        static int ultima_accion = 99;
+        if (dat_mem->accion != ultima_accion)
+        {
+            ultima_accion = dat_mem->accion;
+            if (dat_mem->accion == 1) {
+                OnKeyboardDown('w', 0, 0);
+            } else if (dat_mem->accion == -1) {
+                OnKeyboardDown('s', 0, 0);
+            } else {
+                OnKeyboardDown('x', 0, 0);
+            }
         }
     }
 }
 
 void CMundo::OnKeyboardDown(unsigned char key, int x, int y)
 {
-    if (fd_teclas != -1) {
-        char cad[100] = {0};
-        sprintf(cad, "%c", key);
-        write(fd_teclas, cad, sizeof(cad));
-    }
+    char cad[100] = {0};
+    sprintf(cad, "%c", key);
+    cliente.Send(cad, sizeof(cad));
 }
 
 void CMundo::Init()
@@ -202,22 +199,31 @@ void CMundo::Init()
 	esfera.velocidad.x = 3.0f;
 	esfera.velocidad.y = 3.0f;
 	
-	// Memoria compartida para el Bot
-        dat_mem = nullptr;
-        int fd_mem = open("/tmp/mem_tenis", O_CREAT | O_RDWR | O_TRUNC, 0666);
-        if (fd_mem != -1) {
-            ftruncate(fd_mem, sizeof(DatosMemCompartida));
-            dat_mem = (DatosMemCompartida*)mmap(NULL, sizeof(DatosMemCompartida), PROT_READ | PROT_WRITE, MAP_SHARED, fd_mem, 0);
-            close(fd_mem);
-        }
+	puntos1 = 0;
+	puntos2 = 0;
 
-        // Crear FIFO de teclas ANTES de desbloquear al servidor
-        unlink("/tmp/fifo_teclas");
-        mkfifo("/tmp/fifo_teclas", 0666);
+	// 1. Pedir nombre del jugador por teclado
+	char nombre[100] = {0};
+	printf("Introduce tu nombre: ");
+	scanf("%99s", nombre);
+	
+	// 2. Conectar por socket al servidor
+	char ip[] = "127.0.0.1";
+	int puerto = 5000;
+	if (cliente.Connect(ip, puerto) == -1) {
+		printf("Error al conectar con el servidor en %s:%d\n", ip, puerto);
+		exit(1);
+	}
 
-        // Abrir FIFO de estado (desbloquea al Servidor)
-        fd_estado = open("/tmp/fifo_estado", O_RDONLY);
+	// 3. Enviar el nombre al servidor
+	cliente.Send(nombre, sizeof(nombre));
 
-        // Abrir FIFO de teclas en escritura (se empareja con el hilo del servidor)
-        fd_teclas = open("/tmp/fifo_teclas", O_WRONLY);
+	// 4. Memoria compartida para el Bot (Práctica 3)
+	dat_mem = nullptr;
+	int fd_mem = open("/tmp/mem_tenis", O_CREAT | O_RDWR | O_TRUNC, 0666);
+	if (fd_mem != -1) {
+        	ftruncate(fd_mem, sizeof(DatosMemCompartida));
+        	dat_mem = (DatosMemCompartida*)mmap(NULL, sizeof(DatosMemCompartida), PROT_READ | PROT_WRITE, MAP_SHARED, fd_mem, 0);
+        	close(fd_mem);
+	}
 }

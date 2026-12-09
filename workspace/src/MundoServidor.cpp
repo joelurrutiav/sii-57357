@@ -26,11 +26,8 @@ CMundo::CMundo()
 CMundo::~CMundo()
 {
     if (fd_fifo != -1) close(fd_fifo);
-    if (fd_estado != -1) {
-        close(fd_estado);
-        unlink("/tmp/fifo_estado");
-    }
-    if (fd_teclas != -1) close(fd_teclas);
+    conexion.Close();
+    servidor.Close();
 }
 
 
@@ -169,17 +166,14 @@ void CMundo::OnTimer(int value)
         if (puntos1 >= 3) fin = true;
     }
 
-    // Enviar estado actualizado al Cliente
-    if (fd_estado != -1)
-    {
-        char cad[200] = {0};
-        sprintf(cad, "%f %f %f %f %f %f %f %f %f %f %d %d",
-                esfera.centro.x, esfera.centro.y,
-                jugador1.x1, jugador1.y1, jugador1.x2, jugador1.y2,
-                jugador2.x1, jugador2.y1, jugador2.x2, jugador2.y2,
-                puntos1, puntos2);
-        write(fd_estado, cad, sizeof(cad));
-    }
+    // Enviar estado actualizado al Cliente por socket
+    char cad[200] = {0};
+    sprintf(cad, "%f %f %f %f %f %f %f %f %f %f %d %d",
+            esfera.centro.x, esfera.centro.y,
+            jugador1.x1, jugador1.y1, jugador1.x2, jugador1.y2,
+            jugador2.x1, jugador2.y1, jugador2.x2, jugador2.y2,
+            puntos1, puntos2);
+    conexion.Send(cad, sizeof(cad));
 
     if (fin) exit(0);
 }
@@ -191,14 +185,10 @@ void CMundo::OnKeyboardDown(unsigned char key, int x, int y)
 
 void CMundo::RecibeComandosJugador()
 {
-    while ((fd_teclas = open("/tmp/fifo_teclas", O_RDONLY)) == -1) {
-        usleep(10000);
-    }
-
     while (1) {
         usleep(10);
         char cad[100] = {0};
-        int bytes = read(fd_teclas, cad, sizeof(cad));
+        int bytes = conexion.Receive(cad, sizeof(cad));
         if (bytes <= 0) break;
 
         unsigned char key;
@@ -255,16 +245,29 @@ void CMundo::Init()
 	esfera.velocidad.x = 3.0f;
 	esfera.velocidad.y = 3.0f;
 	
-	// Conectar con el logger
-        fd_fifo = open("/tmp/tenis_fifo", O_WRONLY);
+	puntos1 = 0;
+	puntos2 = 0;
 
-        // Crear y abrir FIFO de estado hacia el cliente
-        unlink("/tmp/fifo_estado");
-        mkfifo("/tmp/fifo_estado", 0666);
-        fd_estado = open("/tmp/fifo_estado", O_WRONLY);
+	// 1. Conectar con el logger (FIFO Práctica 2)
+	fd_fifo = open("/tmp/tenis_fifo", O_WRONLY);
 
-        // Lanzar el hilo receptor de teclas del cliente
-        fd_teclas = -1;
-        pthread_create(&thid1, NULL, hilo_comandos, this);
+	// 2. Inicializar socket servidor y esperar conexión del cliente
+	char ip[] = "127.0.0.1";
+	int puerto = 5000;
+    	if (servidor.InitServer(ip, puerto) == -1) {
+        printf("Error al inicializar el servidor en %s:%d\n", ip, puerto);
+        exit(1);
+    	}
+    	
+	conexion = servidor.Accept();
+
+	// 3. Recibir e imprimir el nombre del cliente ANTES de lanzar el hilo de teclas
+	char nombre[100] = {0};
+	if (conexion.Receive(nombre, sizeof(nombre)) > 0) {
+ 	printf("Cliente conectado: %s\n", nombre);
+ 	}
+
+	// 4. Lanzar el hilo receptor de teclas del cliente
+	pthread_create(&thid1, NULL, hilo_comandos, this);
 
 }

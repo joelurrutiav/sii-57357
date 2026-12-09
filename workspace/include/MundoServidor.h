@@ -1,9 +1,10 @@
-#include <vector>
-#include "Plano.h"
 #pragma once
+#include <vector>
 #include <pthread.h>
+#include "Plano.h"
 #include "Esfera.h"
 #include "Raqueta.h"
+#include "Socket.h"
 
 class CMundo  
 {
@@ -28,7 +29,7 @@ public:
 	int puntos1;
 	int puntos2;
 	int fd_fifo;
-	int fd_estado;
-	int fd_teclas;
+	Socket servidor;
+	Socket conexion;
 	pthread_t thid1;
 };
