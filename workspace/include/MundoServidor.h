@@ -1,5 +1,6 @@
 #pragma once
 #include <vector>
+#include <string>
 #include <pthread.h>
 #include "Plano.h"
 #include "Esfera.h"
@@ -17,7 +18,8 @@ public:
 	void OnKeyboardDown(unsigned char key, int x, int y);
 	void OnTimer(int value);
 	void OnDraw();	
-	void RecibeComandosJugador();
+	void GestionaConexiones();
+	void RecibeComandosJugador(int indice);
 
 	Esfera esfera;
 	std::vector<Plano> paredes;
@@ -30,6 +32,8 @@ public:
 	int puntos2;
 	int fd_fifo;
 	Socket servidor;
-	Socket conexion;
+	std::vector<Socket> conexiones;
+	std::vector<std::string> nombres;
 	pthread_t thid1;
+	pthread_mutex_t mutex_conexiones;
 };

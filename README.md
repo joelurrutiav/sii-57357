@@ -22,6 +22,8 @@ PRÁCTICA 3: Se implementa el proceso bot y la comunicación bidireccional media
 
 PRÁCTICA 4: Se separa el juego en arquitectura cliente servidor comunicados mediante dos tuberías FIFO (coordenadas y teclas) y un hilo concurrente (pthread) en el servidor, manteniendo el logger conectado al servidor y el bot al cliente.
 
+PRÁCTICA 5: Se sustituyeron las tuberías FIFO entre cliente y servidor por comunicación mediante sockets TCP (clase Socket), primero en versión básica de un cliente y posteriormente en versión concurrente multicliente con hilo aceptador (GestionaConexiones) e hilos receptores por índice de jugador, manteniendo el logger y el bot operativos."
+
 ---
 
 ## 📚 Wiki

@@ -55,7 +55,7 @@ int Socket::InitServer(char ip[],int port)
 		std::cout<<"Server: Error Create Socket"<<std::endl;
 		return -1;
 	}
-//configuracion del socket para reusar direcciones
+        //configuracion del socket para reusar direcciones
 	int on=1;
 	setsockopt(sock,SOL_SOCKET,SO_REUSEADDR,&on,sizeof(on));
 
