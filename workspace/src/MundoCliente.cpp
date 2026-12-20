@@ -1,4 +1,4 @@
-// Mundo.cpp: implementation of the CMundo class.
+// MundoCliente.cpp: implementation of the CMundo class.
 //
 //////////////////////////////////////////////////////////////////////
 #include <fstream>
@@ -11,8 +11,6 @@
 #include <math.h>
 #include <fcntl.h>
 #include <unistd.h>
-#include <sys/types.h>
-#include <sys/stat.h>
 #include <sys/mman.h>
 
 //////////////////////////////////////////////////////////////////////
@@ -26,10 +24,9 @@ CMundo::CMundo()
 
 CMundo::~CMundo()
 {
-    cliente.Close();
-    if (dat_mem != nullptr && dat_mem != MAP_FAILED) {
-        munmap(dat_mem, sizeof(DatosMemCompartida));
-    }
+	cliente.Close();
+	if (dat_mem != NULL && dat_mem != MAP_FAILED)
+		munmap(dat_mem, sizeof(DatosMemCompartida));
 }
 
 void CMundo::InitGL()
@@ -39,7 +36,7 @@ void CMundo::InitGL()
 	glEnable(GL_LIGHTING);
 	glEnable(GL_DEPTH_TEST);
 	glEnable(GL_COLOR_MATERIAL);
-	
+
 	glMatrixMode(GL_PROJECTION);
 	gluPerspective( 40.0, 1600/800.0f, 0.1, 150);
 }
@@ -70,7 +67,7 @@ void print(char *mensaje, int x, int y, float r, float g, float b)
 	for (int i = 0; i < len; i++) {
 		glutBitmapCharacter(GLUT_BITMAP_HELVETICA_18, mensaje[i]);
 	}
-		
+
 	glMatrixMode(GL_TEXTURE);
 	glPopMatrix();
 
@@ -85,20 +82,18 @@ void print(char *mensaje, int x, int y, float r, float g, float b)
 
 void CMundo::OnDraw()
 {
-	//Borrado de la pantalla	
-   	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+	//Borrado de la pantalla
+	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
 	//Para definir el punto de vista
-	glMatrixMode(GL_MODELVIEW);	
+	glMatrixMode(GL_MODELVIEW);
 	glLoadIdentity();
-	
-	gluLookAt(0.0, 0, 17,  // posicion del ojo
-		0.0, 0.0, 0.0,      // hacia que punto mira  (0,0,0) 
-		0.0, 1.0, 0.0);      // definimos hacia arriba (eje Y)    
 
-	/////////////////
-	///////////
-	//		AQUI EMPIEZA MI DIBUJO
+	gluLookAt(0.0, 0, 17,  // posicion del ojo
+		0.0, 0.0, 0.0,      // hacia que punto mira  (0,0,0)
+		0.0, 1.0, 0.0);      // definimos hacia arriba (eje Y)
+
+	//AQUI EMPIEZA MI DIBUJO
 	char cad[100];
 	sprintf(cad,"Jugador1: %d",puntos1);
 	print(cad,10,0,1,1,1);
@@ -114,59 +109,54 @@ void CMundo::OnDraw()
 	jugador2.Dibuja();
 	esfera.Dibuja();
 
-	/////////////////
-	///////////
-	//		AQUI TERMINA MI DIBUJO
-	////////////////////////////
-
+	//AQUI TERMINA MI DIBUJO
+	
 	//Al final, cambiar el buffer
 	glutSwapBuffers();
 }
 
 void CMundo::OnTimer(int value)
 {
-    char cad[200] = {0};
-    int bytes = cliente.Receive(cad, sizeof(cad));
-    if (bytes <= 0) {
-        exit(0); // El servidor ha cerrado la partida
-    }
-    sscanf(cad, "%f %f %f %f %f %f %f %f %f %f %d %d",
-           &esfera.centro.x, &esfera.centro.y,
-           &jugador1.x1, &jugador1.y1, &jugador1.x2, &jugador1.y2,
-           &jugador2.x1, &jugador2.y1, &jugador2.x2, &jugador2.y2,
-           &puntos1, &puntos2);
+	char cad[200] = {0};
+	int bytes = cliente.Receive(cad, sizeof(cad));
+	if (bytes <= 0)
+		exit(0);
 
-    if (dat_mem != nullptr && dat_mem != MAP_FAILED)
-    {
-        dat_mem->esfera = esfera;
-        dat_mem->raqueta1 = jugador1;
+	sscanf(cad, "%f %f %f %f %f %f %f %f %f %f %d %d", &esfera.centro.x, &esfera.centro.y, 
+	                                                  &jugador1.x1, &jugador1.y1, &jugador1.x2, &jugador1.y2, 
+	                                                  &jugador2.x1, &jugador2.y1, &jugador2.x2, &jugador2.y2, 
+	                                                  &puntos1, &puntos2);
 
-        static int ultima_accion = 99;
-        if (dat_mem->accion != ultima_accion)
-        {
-            ultima_accion = dat_mem->accion;
-            if (dat_mem->accion == 1) {
-                OnKeyboardDown('w', 0, 0);
-            } else if (dat_mem->accion == -1) {
-                OnKeyboardDown('s', 0, 0);
-            } else {
-                OnKeyboardDown('x', 0, 0);
-            }
-        }
-    }
+	if (dat_mem != NULL && dat_mem != MAP_FAILED)
+	{
+		dat_mem->esfera = esfera;
+		dat_mem->raqueta1 = jugador1;
+
+		static int ultima_accion = 0;
+		if (dat_mem->accion != ultima_accion)
+		{
+			ultima_accion = dat_mem->accion;
+			if (dat_mem->accion == 1)
+				OnKeyboardDown('w', 0, 0);
+			else if (dat_mem->accion == -1)
+				OnKeyboardDown('s', 0, 0);
+			else
+				OnKeyboardDown('x', 0, 0);
+		}
+	}
 }
 
 void CMundo::OnKeyboardDown(unsigned char key, int x, int y)
 {
-    char cad[100] = {0};
-    sprintf(cad, "%c", key);
-    cliente.Send(cad, sizeof(cad));
+	char cad[100] = {0};
+	sprintf(cad, "%c", key);
+	cliente.Send(cad, sizeof(cad));
 }
 
 void CMundo::Init()
 {
 	Plano p;
-	
+
 	//pared inferior
 	p.x1=-7;p.y1=-5;
 	p.x2=7;p.y2=-5;
@@ -194,36 +184,33 @@ void CMundo::Init()
 	jugador2.g=0;
 	jugador2.x1=6;jugador2.y1=-1;
 	jugador2.x2=6;jugador2.y2=1;
-	
+
 	// mov de la esfera
 	esfera.velocidad.x = 3.0f;
 	esfera.velocidad.y = 3.0f;
-	
+
 	puntos1 = 0;
 	puntos2 = 0;
 
-	// 1. Pedir nombre del jugador por teclado
+	// conexion con el servidor
 	char nombre[100] = {0};
 	printf("Introduce tu nombre: ");
-	scanf("%99s", nombre);
-	
-	// 2. Conectar por socket al servidor
+	scanf("%s", nombre);
+
 	char ip[] = "127.0.0.1";
 	int puerto = 5000;
-	if (cliente.Connect(ip, puerto) == -1) {
-		printf("Error al conectar con el servidor en %s:%d\n", ip, puerto);
+	if (cliente.Connect(ip, puerto) == -1)
 		exit(1);
-	}
 
-	// 3. Enviar el nombre al servidor
 	cliente.Send(nombre, sizeof(nombre));
 
-	// 4. Memoria compartida para el Bot (Práctica 3)
-	dat_mem = nullptr;
+	// memoria compartida para el bot
+	dat_mem = NULL;
 	int fd_mem = open("/tmp/mem_tenis", O_CREAT | O_RDWR | O_TRUNC, 0666);
-	if (fd_mem != -1) {
-        	ftruncate(fd_mem, sizeof(DatosMemCompartida));
-        	dat_mem = (DatosMemCompartida*)mmap(NULL, sizeof(DatosMemCompartida), PROT_READ | PROT_WRITE, MAP_SHARED, fd_mem, 0);
-        	close(fd_mem);
+	if (fd_mem != -1)
+	{
+		ftruncate(fd_mem, sizeof(DatosMemCompartida));
+		dat_mem = (DatosMemCompartida*)mmap(NULL, sizeof(DatosMemCompartida), PROT_READ | PROT_WRITE, MAP_SHARED, fd_mem, 0);
+		close(fd_mem);
 	}
 }
